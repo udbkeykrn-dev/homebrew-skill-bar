@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 </style>
 </head>
 <body>
-<main class="app">
+<main class="app" id="skillBarApp">
 <header class="topbar"><div class="brand"><img src="https://udbkeykrn-dev.github.io/homebrew-skill-bar/icon.svg" alt=""><div><h1>Homebrew Skill Bar</h1><p class="eyebrow">D&amp;D character quick sheet · Token combat</p></div></div><button class="icon-button" id="languageButton" type="button" aria-label="Toggle language">EN</button></header>
 <section class="character"><label><span class="field-label">ตัวละคร</span><input id="characterName" class="character-name" maxlength="40" value="Adventurer"></label><label class="character-level"><span class="field-label">Level</span><input id="characterLevel" type="number" min="1" max="20" value="1"></label></section>
 <section class="resources" aria-label="Character resources">
@@ -46,6 +46,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <section class="section"><div class="section-head"><h2>Skills</h2><span class="subtle" id="skillCount"></span></div><div class="tabs" role="tablist" aria-label="Skill type"><button class="tab" type="button" role="tab" data-type="active" aria-selected="true">Active</button><button class="tab" type="button" role="tab" data-type="passive" aria-selected="false">Passive</button><button class="tab" type="button" role="tab" data-type="ultimate" aria-selected="false">Ultimate</button></div><div class="skills" id="skillList" role="tabpanel" aria-live="polite"></div><button class="button primary full" id="addSkill" type="button" style="margin-top:10px">＋ เพิ่มสกิล</button></section>
 <p class="save-note" id="saveNote" aria-live="polite">บันทึกข้อมูลในอุปกรณ์นี้</p>
 </main>
+<main class="app" id="tokenStatsApp" hidden>
+<header class="topbar"><div><h1>แก้ไข HP / Mana</h1><p class="eyebrow" id="tokenStatsName">Token Status</p></div></header>
+<form id="tokenStatsForm">
+<div class="form-grid">
+<label class="form-field">HP ปัจจุบัน<input name="hpCurrent" type="number" min="0" step="1" required inputmode="numeric"></label>
+<label class="form-field">HP สูงสุด<input name="hpMax" type="number" min="1" step="1" required inputmode="numeric"></label>
+<label class="form-field">Mana ปัจจุบัน<input name="manaCurrent" type="number" min="0" step="1" required inputmode="numeric"></label>
+<label class="form-field">Mana สูงสุด<input name="manaMax" type="number" min="0" step="1" required inputmode="numeric"></label>
+</div>
+<p class="subtle" id="tokenStatsStatus" aria-live="polite"></p>
+<div class="actions"><button class="button primary" type="submit">บันทึกสถานะ</button></div>
+</form>
+</main>
 <dialog id="skillDialog" aria-labelledby="dialogTitle"><div class="dialog-inner" id="dialogContent"></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module">
@@ -54,7 +67,10 @@ import OBR,{buildLabel,buildShape} from "https://cdn.jsdelivr.net/npm/@owlbear-r
 const STORE="homebrew-skill-bar.character.v2";
 const CASTER_STORE="homebrew-skill-bar.caster.v1";
 const META="udbkeykrn-dev/homebrew-skill-bar/character";
+const EXTENSION_URL="https://udbkeykrn-dev.github.io/homebrew-skill-bar";
+const isTokenStatsView=new URLSearchParams(window.location.search).get("view")==="token-stats";
 let data, type="active", modalId=null, casterId=null, lang="th", obrReady=false;
+let contextToken=null;
 const $=selector=>document.querySelector(selector);
 const clamp=(value,min,max,fallback)=>Number.isFinite(Number(value))?Math.min(max,Math.max(min,Math.floor(Number(value)))):fallback;
 const defaults=()=>({character:"Adventurer",level:1,hp:{current:24,max:24},mana:{current:10,max:10},skills:[
@@ -253,6 +269,52 @@ async function saveTokenStats(tokenId,stats){
     };
   });
 }
+async function initializeTokenStatsView(){
+  $("#skillBarApp").hidden=true;
+  $("#tokenStatsApp").hidden=false;
+  try{
+    const selection=await OBR.player.getSelection();
+    const selectedItems=selection?.length?await OBR.scene.items.getItems(selection):[];
+    contextToken=selectedItems.find(item=>item.type==="IMAGE"&&item.layer==="CHARACTER")||null;
+    if(!contextToken){
+      $("#tokenStatsStatus").textContent="ไม่พบ Token ชั้น CHARACTER ที่เลือก";
+      return;
+    }
+    const tokenStats=contextToken.metadata?.[META]||{};
+    const hp=readRes(tokenStats.hp,{current:20,max:20});
+    const mana=readRes(tokenStats.mana,{current:0,max:0});
+    const form=$("#tokenStatsForm");
+    form.elements.hpCurrent.value=hp.current;
+    form.elements.hpMax.value=hp.max;
+    form.elements.manaCurrent.value=mana.current;
+    form.elements.manaMax.value=mana.max;
+    $("#tokenStatsName").textContent=contextToken.name||"Token Status";
+  }catch(error){
+    console.error("Unable to load selected token stats",error);
+    $("#tokenStatsStatus").textContent="อ่านสถานะ Token ไม่สำเร็จ";
+  }
+}
+function registerTokenStatsContextMenu(){
+  return OBR.contextMenu.create({
+    id:"udbkeykrn-dev/homebrew-skill-bar/edit-token-stats",
+    icons:[{
+      icon:`${EXTENSION_URL}/icon.svg`,
+      label:"แก้ไข HP / Mana",
+      filter:{
+        every:[
+          {key:"type",value:"IMAGE"},
+          {key:"layer",value:"CHARACTER"}
+        ],
+        permissions:["UPDATE"],
+        max:1
+      }
+    }],
+    embed:{
+      url:`${EXTENSION_URL}/index.html?view=token-stats`,
+      height:330
+    }
+  });
+}
 async function bindCaster(){
   try{
     const token=await selectedCharacter();
@@ -369,10 +431,45 @@ $("#skillDialog").addEventListener("submit",event=>{
   if(event.target.id!=="skillForm")return;
   event.preventDefault();saveSkillForm(event.target);
 });
+$("#tokenStatsForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!contextToken){
+    $("#tokenStatsStatus").textContent="ไม่พบ Token ที่แก้ไข";
+    return;
+  }
+  const form=event.currentTarget;
+  const hpMax=clamp(form.elements.hpMax.value,1,99999,1);
+  const manaMax=clamp(form.elements.manaMax.value,0,99999,0);
+  const stats={
+    hp:{max:hpMax,current:clamp(form.elements.hpCurrent.value,0,hpMax,0)},
+    mana:{max:manaMax,current:clamp(form.elements.manaCurrent.value,0,manaMax,0)}
+  };
+  form.elements.hpCurrent.value=stats.hp.current;
+  form.elements.hpMax.value=stats.hp.max;
+  form.elements.manaCurrent.value=stats.mana.current;
+  form.elements.manaMax.value=stats.mana.max;
+  $("#tokenStatsStatus").textContent="กำลังบันทึก...";
+  try{
+    await saveTokenStats(contextToken.id,stats);
+    $("#tokenStatsStatus").textContent="บันทึก HP / Mana และแถบสถานะใต้ Token แล้ว";
+  }catch(error){
+    console.error("Unable to save token stats",error);
+    $("#tokenStatsStatus").textContent="บันทึกไม่สำเร็จ ตรวจสอบสิทธิ์แก้ไข Token";
+  }
+});
 $("#diceRow").innerHTML=[4,6,8,10,12,20].map(sides=>`<button type="button" class="dice-button" data-die="${sides}" aria-label="Roll D${sides}">D${sides}</button>`).join("");
 load();render();
 if(casterId)$("#tokenStatus").textContent="มีโทเคนที่ผูกไว้ · กดซิงก์ HP/Mana เพื่ออัปเดต";
-OBR.onReady(()=>{obrReady=true;document.documentElement.dataset.owlbearReady="true"});
+OBR.onReady(async()=>{
+  obrReady=true;
+  document.documentElement.dataset.owlbearReady="true";
+  if(isTokenStatsView){
+    await initializeTokenStatsView();
+  }else{
+    try{await registerTokenStatsContextMenu()}
+    catch(error){console.error("Unable to register token stats context menu",error)}
+  }
+});
 </script>
 </body>
 </html>
