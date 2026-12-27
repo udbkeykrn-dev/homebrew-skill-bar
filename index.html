@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15121a">
+  <title>Homebrew Skill Bar</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #15121a;
+      --panel: #211c25;
+      --panel-2: #2a232e;
+      --line: #403441;
+      --text: #f4eee8;
+      --muted: #b6a9b0;
+      --gold: #d8a75b;
+      --red: #be5b61;
+      --blue: #6796ce;
+      --green: #6da780;
+      --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 300px; background: radial-gradient(ellipse at 50% -20%, #382632 0, var(--bg) 52%); }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    .app { width: min(100%, 510px); margin: 0 auto; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
+    .topbar, .row, .resource-head, .section-head, .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .topbar { margin-bottom: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand img { width: 38px; height: 38px; }
+    h1 { margin: 0; font-size: 17px; letter-spacing: .04em; }
+    .eyebrow { margin: 2px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+    .icon-button, .button, .tab, .dice-button, .stepper button, .skill-card { border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+    .icon-button { min-width: 42px; min-height: 42px; border-radius: 12px; font-weight: 700; color: var(--gold); }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .character { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 10px; padding: 12px; margin-bottom: 12px; background: linear-gradient(135deg, #29212a, #201c25); border: 1px solid var(--line); border-radius: var(--radius); }
+    .character input { width: 100%; min-width: 0; border: 0; padding: 3px 0; color: var(--text); background: transparent; }
+    .character-name { font-size: 18px; font-weight: 750; }
+    .character-level { text-align: right; }
+    .character-level input { text-align: right; }
+    .field-label { display: block; color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .resources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .resource { --resource: var(--red); min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+    .resource.mana { --resource: var(--blue); }
+    .resource-head { margin-bottom: 8px; }
+    .resource-title { color: var(--resource); font-size: 12px; font-weight: 800; letter-spacing: .1em; }
+    .resource-values { display: flex; align-items: center; gap: 3px; }
+    .resource-values input { width: 42px; border: 0; padding: 2px; color: var(--text); background: transparent; text-align: center; font-weight: 700; }
+    .resource-values span { color: var(--muted); }
+    .stepper { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; }
+    .stepper button { min-height: 38px; border-radius: 10px; font-size: 20px; color: var(--resource); }
+    .meter { height: 7px; overflow: hidden; margin-top: 9px; background: #100e13; border-radius: 9px; }
+    .meter-fill { height: 100%; width: 50%; background: var(--resource); border-radius: inherit; transition: width .18s ease; }
+    .section { margin: 18px 0; }
+    .section-head { margin-bottom: 10px; }
+    h2 { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+    .subtle { color: var(--muted); font-size: 11px; }
+    .dice-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+    .dice-button { min-height: 44px; padding: 6px 2px; border-radius: 11px; color: var(--gold); font-size: 12px; font-weight: 750; touch-action: manipulation; }
+    .dice-button:active, .skill-card:active, .stepper button:active { transform: translateY(1px); }
+    .roll-result { min-height: 18px; margin: 8px 2px 0; color: var(--gold); font-size: 12px; text-align: center; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 13px; background: #110f14; }
+    .tab { min-height: 40px; padding: 7px 4px; border-color: transparent; border-radius: 9px; color: var(--muted); font-size: 11px; font-weight: 750; }
+    .tab[aria-selected="true"] { border-color: #694b39; background: #36272a; color: var(--gold); }
+    .skills { display: grid; gap: 8px; }
+    .skill-card { display: flex; width: 100%; min-height: 60px; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 12px; text-align: left; touch-action: manipulation; }
+    .skill-mark { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 10px; background: #36272a; color: var(--gold); font-weight: 800; }
+    .skill-copy { min-width: 0; flex: 1; }
+    .skill-name { display: block; overflow: hidden; font-size: 13px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .skill-meta { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .chevron { color: var(--muted); }
+    .empty { padding: 20px 12px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 12px; text-align: center; }
+    .button { min-height: 40px; padding: 9px 12px; border-radius: 11px; font-size: 12px; font-weight: 700; }
+    .button.primary { border-color: #84603c; background: linear-gradient(135deg, #795438, #55402f); color: #fff2dc; }
+    .button.danger { color: #e48a8d; }
+    .button.full { width: 100%; }
+    .save-note { min-height: 16px; margin-top: 10px; color: var(--muted); font-size: 10px; text-align: center; }
+    dialog { width: min(420px, calc(100vw - 24px)); max-height: min(85dvh, 700px); padding: 0; overflow: auto; border: 1px solid #58434b; border-radius: 16px; background: var(--panel); color: var(--text); box-shadow: 0 20px 70px #000a; }
+    dialog::backdrop { background: #09070bcc; }
+    .dialog-inner { padding: 18px; }
+    .dialog-title { margin: 0 0 14px; font-size: 17px; }
+    .form-grid { display: grid; gap: 12px; }
+    .form-field { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+    .form-field input, .form-field textarea, .form-field select { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #17141a; color: var(--text); }
+    .form-field textarea { min-height: 90px; resize: vertical; }
+    .dialog-actions { justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+    .detail-description { color: #d8cbd0; font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
+    .detail-stat { padding: 10px; border-radius: 10px; background: var(--panel-2); color: var(--gold); font-size: 12px; }
+    .toast { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; z-index: 4; width: fit-content; max-width: calc(100% - 32px); margin: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #302632; color: var(--text); font-size: 12px; box-shadow: 0 8px 25px #0008; }
+    [hidden] { display: none !important; }
+    @media (max-width: 360px) { .app { padding-right: 12px; padding-left: 12px; } .dice-row { gap: 4px; } .dice-button { font-size: 11px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icon.svg" alt="">
+        <div><h1>Homebrew Skill Bar</h1><p class="eyebrow" data-i18n="subtitle">Your adventurer's quick sheet</p></div>
+      </div>
+      <button class="icon-button" id="languageButton" type="button" aria-label="Change language">TH</button>
+    </header>
+
+    <section class="character" aria-label="Character">
+      <label><span class="field-label" data-i18n="character">Character</span><input id="characterName" class="character-name" maxlength="40" autocomplete="off" value="Adventurer" data-i18n-placeholder="characterPlaceholder"></label>
+      <label class="character-level"><span class="field-label" data-i18n="level">Level</span><input id="characterLevel" type="number" min="1" max="20" inputmode="numeric" value="1" aria-label="Level"></label>
+    </section>
+
+    <section class="resources" aria-label="Character resources">
+      <div class="resource">
+        <div class="resource-head"><span class="resource-title" data-i18n="hp">HP</span><div class="resource-values"><input id="hpCurrent" type="number" min="0" inputmode="numeric" aria-label="Current HP"><span>/</span><input id="hpMax" type="number" min="1" inputmode="numeric" aria-label="Maximum HP"></div></div>
+        <div class="stepper"><button type="button" data-resource="hp" data-delta="-1" aria-label="Decrease HP">−</button><span class="subtle" data-i18n="health">Health</span><button type="button" data-resource="hp" data-delta="1" aria-label="Increase HP">+</button></div>
+        <div class="meter"><div class="meter-fill" id="hpMeter"></div></div>
+      </div>
+      <div class="resource mana">
+        <div class="resource-head"><span class="resource-title" data-i18n="mana">MANA</span><div class="resource-values"><input id="manaCurrent" type="number" min="0" inputmode="numeric" aria-label="Current Mana"><span>/</span><input id="manaMax" type="number" min="1" inputmode="numeric" aria-label="Maximum Mana"></div></div>
+        <div class="stepper"><button type="button" data-resource="mana" data-delta="-1" aria-label="Decrease Mana">−</button><span class="subtle" data-i18n="energy">Energy</span><button type="button" data-resource="mana" data-delta="1" aria-label="Increase Mana">+</button></div>
+        <div class="meter"><div class="meter-fill" id="manaMeter"></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="diceTitle">
+      <div class="section-head"><h2 id="diceTitle" data-i18n="dice">Dice roller</h2><span class="subtle" data-i18n="tapToRoll">Tap to roll</span></div>
+      <div class="dice-row" id="diceRow"></div>
+      <p class="roll-result" id="rollResult" aria-live="polite"></p>
+    </section>
+
+    <section class="section" aria-labelledby="skillsTitle">
+      <div class="section-head"><h2 id="skillsTitle" data-i18n="skills">Skills</h2><span class="subtle" id="skillCount"></span></div>
+      <div class="tabs" role="tablist" aria-label="Skill type">
+        <button class="tab" type="button" role="tab" data-type="active" aria-selected="true" data-i18n="active">Active</button>
+        <button class="tab" type="button" role="tab" data-type="passive" aria-selected="false" data-i18n="passive">Passive</button>
+        <button class="tab" type="button" role="tab" data-type="ultimate" aria-selected="false" data-i18n="ultimate">Ultimate</button>
+      </div>
+      <div class="skills" id="skillList" role="tabpanel" aria-live="polite"></div>
+      <button class="button primary full" id="addSkill" type="button" style="margin-top:10px">＋ <span data-i18n="addSkill">Add skill</span></button>
+    </section>
+    <p class="save-note" id="saveNote" aria-live="polite"></p>
+  </main>
+
+  <dialog id="skillDialog" aria-labelledby="dialogTitle"><div class="dialog-inner" id="dialogContent"></div></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script type="module">
+    import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.0.0/+esm";
+
+    const STORAGE_KEY = "homebrew-skill-bar.character.v1";
+    const LANGUAGE_KEY = "homebrew-skill-bar.language";
+    const translations = {
+      en: {
+        subtitle: "Your adventurer's quick sheet", character: "Character", characterPlaceholder: "Character name",
+        level: "Level", hp: "HP", mana: "MANA", health: "Health", energy: "Energy", dice: "Dice roller",
+        tapToRoll: "Tap to roll", skills: "Skills", active: "Active", passive: "Passive", ultimate: "Ultimate",
+        addSkill: "Add skill", noSkills: "No skills here yet. Add one to get started.", saved: "Saved on this device",
+        skill: "Skill", name: "Name", type: "Type", description: "Description", cost: "Cost", range: "Range",
+        cooldown: "Cooldown", none: "None", cancel: "Cancel", save: "Save skill", edit: "Edit", delete: "Delete",
+        close: "Close", newSkill: "New skill", editSkill: "Edit skill", deleteConfirm: "Delete this skill?",
+        costPlaceholder: "e.g. 10 mana", rangePlaceholder: "e.g. 30 ft", cooldownPlaceholder: "e.g. 2 turns",
+        savedToast: "Character saved", loadError: "Saved character data could not be read.",
+        saveError: "Could not save on this device.", rolled: "Rolled", skillsCount: "skills",
+        types: { active: "Active", passive: "Passive", ultimate: "Ultimate" }
+      },
+      th: {
+        subtitle: "ชีตผจญภัยฉบับย่อ", character: "ตัวละคร", characterPlaceholder: "ชื่อตัวละคร",
+        level: "เลเวล", hp: "พลังชีวิต", mana: "มานา", health: "สุขภาพ", energy: "พลังเวท", dice: "ทอยเต๋า",
+        tapToRoll: "แตะเพื่อทอย", skills: "สกิล", active: "ใช้งาน", passive: "ติดตัว", ultimate: "ท่าไม้ตาย",
+        addSkill: "เพิ่มสกิล", noSkills: "ยังไม่มีสกิลในหมวดนี้ เพิ่มสกิลแรกของคุณได้เลย", saved: "บันทึกในอุปกรณ์นี้แล้ว",
+        skill: "สกิล", name: "ชื่อ", type: "ประเภท", description: "รายละเอียด", cost: "ค่าใช้จ่าย", range: "ระยะ",
+        cooldown: "คูลดาวน์", none: "ไม่มี", cancel: "ยกเลิก", save: "บันทึกสกิล", edit: "แก้ไข", delete: "ลบ",
+        close: "ปิด", newSkill: "สกิลใหม่", editSkill: "แก้ไขสกิล", deleteConfirm: "ต้องการลบสกิลนี้หรือไม่?",
+        costPlaceholder: "เช่น มานา 10", rangePlaceholder: "เช่น 9 เมตร", cooldownPlaceholder: "เช่น 2 เทิร์น",
+        savedToast: "บันทึกตัวละครแล้ว", loadError: "อ่านข้อมูลตัวละครที่บันทึกไว้ไม่สำเร็จ",
+        saveError: "บันทึกลงอุปกรณ์นี้ไม่สำเร็จ", rolled: "ผลทอย", skillsCount: "สกิล",
+        types: { active: "ใช้งาน", passive: "ติดตัว", ultimate: "ท่าไม้ตาย" }
+      }
+    };
+    const defaultData = () => ({
+      character: "Adventurer", level: 1,
+      hp: { current: 24, max: 24 }, mana: { current: 10, max: 10 },
+      skills: [
+        { id: "starter-active", type: "active", name: "Arcane Bolt", description: "Launch a focused bolt of magical energy at one target.", cost: "2 mana", range: "60 ft", cooldown: "" },
+        { id: "starter-passive", type: "passive", name: "Keen Senses", description: "Gain an edge when noticing hidden details or danger.", cost: "", range: "", cooldown: "" },
+        { id: "starter-ultimate", type: "ultimate", name: "Astral Nova", description: "Release a burst of astral power around you.", cost: "8 mana", range: "20 ft", cooldown: "Once per long rest" }
+      ]
+    });
+    const allowedTypes = ["active", "passive", "ultimate"];
+    let data = defaultData();
+    let language = "en";
+    let currentType = "active";
+    let toastTimer;
+    let modalSkillId = null;
+    const $ = (selector) => document.querySelector(selector);
+    const t = (key) => translations[language][key] ?? key;
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    function showToast(message) {
+      const toast = $("#toast");
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+    }
+
+    function persist(showConfirmation = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        $("#saveNote").textContent = t("saved");
+        if (showConfirmation) showToast(t("savedToast"));
+      } catch (error) {
+        console.error("Homebrew Skill Bar: unable to save character data.", error);
+        $("#saveNote").textContent = t("saveError");
+        showToast(t("saveError"));
+      }
+    }
+
+    function loadData() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) return;
+        const parsed = JSON.parse(stored);
+        if (!parsed || typeof parsed !== "object") throw new Error("Invalid character data");
+        const fresh = defaultData();
+        data = {
+          character: typeof parsed.character === "string" ? parsed.character.slice(0, 40) : fresh.character,
+          level: clampNumber(parsed.level, 1, 20, fresh.level),
+          hp: readResource(parsed.hp, fresh.hp),
+          mana: readResource(parsed.mana, fresh.mana),
+          skills: Array.isArray(parsed.skills) ? parsed.skills.filter(isValidSkill).map((skill) => ({
+            id: skill.id, type: skill.type, name: skill.name.slice(0, 60),
+            description: skill.description.slice(0, 1000), cost: skill.cost.slice(0, 40),
+            range: skill.range.slice(0, 40), cooldown: skill.cooldown.slice(0, 40)
+          })) : fresh.skills
+        };
+      } catch (error) {
+        console.error("Homebrew Skill Bar: unable to load character data.", error);
+        showToast(t("loadError"));
+      }
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.floor(number))) : fallback;
+    }
+    function readResource(value, fallback) {
+      if (!value || typeof value !== "object") return fallback;
+      const max = clampNumber(value.max, 1, 9999, fallback.max);
+      return { max, current: clampNumber(value.current, 0, max, fallback.current) };
+    }
+    function isValidSkill(skill) {
+      return skill && typeof skill === "object" && typeof skill.id === "string" &&
+        allowedTypes.includes(skill.type) && typeof skill.name === "string" &&
+        typeof skill.description === "string" && typeof skill.cost === "string" &&
+        typeof skill.range === "string" && typeof skill.cooldown === "string";
+    }
+
+    function renderText() {
+      document.documentElement.lang = language;
+      document.querySelectorAll("[data-i18n]").forEach((element) => {
+        element.textContent = t(element.dataset.i18n);
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+        element.placeholder = t(element.dataset.i18nPlaceholder);
+      });
+      $("#languageButton").textContent = language === "en" ? "TH" : "EN";
+      $("#languageButton").setAttribute("aria-label", language === "en" ? "เปลี่ยนภาษา" : "Change language");
+      document.querySelectorAll(".tab").forEach((button) => {
+        button.textContent = t(button.dataset.type);
+        button.setAttribute("aria-selected", String(button.dataset.type === currentType));
+      });
+      $("#characterName").value = data.character;
+      $("#characterLevel").value = data.level;
+      $("#hpCurrent").value = data.hp.current;
+      $("#hpMax").value = data.hp.max;
+      $("#manaCurrent").value = data.mana.current;
+      $("#manaMax").value = data.mana.max;
+      updateMeters();
+      renderSkills();
+    }
+
+    function updateMeters() {
+      ["hp", "mana"].forEach((key) => {
+        const ratio = data[key].max > 0 ? data[key].current / data[key].max : 0;
+        $(`#${key}Meter`).style.width = `${Math.round(ratio * 100)}%`;
+      });
+    }
+
+    function renderSkills() {
+      const skills = data.skills.filter((skill) => skill.type === currentType);
+      $("#skillCount").textContent = `${skills.length} ${t("skillsCount")}`;
+      $("#skillList").innerHTML = skills.length ? skills.map((skill) => `
+        <button type="button" class="skill-card" data-skill-id="${escapeHtml(skill.id)}" aria-label="${escapeHtml(skill.name)}">
+          <span class="skill-mark" aria-hidden="true">${skill.type === "ultimate" ? "✦" : skill.type === "passive" ? "◈" : "✧"}</span>
+          <span class="skill-copy"><span class="skill-name">${escapeHtml(skill.name)}</span>
+          <span class="skill-meta">${escapeHtml([skill.cost, skill.range].filter(Boolean).join(" · ") || t("types")[skill.type])}</span></span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </button>`).join("") : `<div class="empty">${escapeHtml(t("noSkills"))}</div>`;
+    }
+
+    function openSkillDialog(skill = null) {
+      modalSkillId = skill?.id ?? null;
+      const title = skill ? t("editSkill") : t("newSkill");
+      $("#dialogContent").innerHTML = `
+        <h2 class="dialog-title" id="dialogTitle">${escapeHtml(title)}</h2>
+        <form id="skillForm">
+          <div class="form-grid">
+            <label class="form-field">${escapeHtml(t("name"))}<input name="name" required maxlength="60" autocomplete="off" value="${escapeHtml(skill?.name ?? "")}"></label>
+            <label class="form-field">${escapeHtml(t("type"))}<select name="type">${allowedTypes.map((type) => `<option value="${type}" ${type === (skill?.type ?? currentType) ? "selected" : ""}>${escapeHtml(t("types")[type])}</option>`).join("")}</select></label>
+            <label class="form-field">${escapeHtml(t("description"))}<textarea name="description" maxlength="1000">${escapeHtml(skill?.description ?? "")}</textarea></label>
+            <label class="form-field">${escapeHtml(t("cost"))}<input name="cost" maxlength="40" value="${escapeHtml(skill?.cost ?? "")}" placeholder="${escapeHtml(t("costPlaceholder"))}"></label>
+            <label class="form-field">${escapeHtml(t("range"))}<input name="range" maxlength="40" value="${escapeHtml(skill?.range ?? "")}" placeholder="${escapeHtml(t("rangePlaceholder"))}"></label>
+            <label class="form-field">${escapeHtml(t("cooldown"))}<input name="cooldown" maxlength="40" value="${escapeHtml(skill?.cooldown ?? "")}" placeholder="${escapeHtml(t("cooldownPlaceholder"))}"></label>
+          </div>
+          <div class="dialog-actions"><button class="button" type="button" data-action="cancel">${escapeHtml(t("cancel"))}</button><button class="button primary" type="submit">${escapeHtml(t("save"))}</button></div>
+        </form>`;
+      $("#skillDialog").showModal();
+    }
+
+    function openSkillDetails(skill) {
+      modalSkillId = skill.id;
+      const details = [
+        [t("type"), t("types")[skill.type]],
+        [t("cost"), skill.cost || t("none")],
+        [t("range"), skill.range || t("none")],
+        [t("cooldown"), skill.cooldown || t("none")]
+      ];
+      $("#dialogContent").innerHTML = `
+        <h2 class="dialog-title" id="dialogTitle">${escapeHtml(skill.name)}</h2>
+        <p class="detail-description">${escapeHtml(skill.description || t("none"))}</p>
+        <div class="form-grid">${details.map(([label, value]) => `<div class="detail-stat"><span class="subtle">${escapeHtml(label)} · </span>${escapeHtml(value)}</div>`).join("")}</div>
+        <div class="dialog-actions"><button class="button danger" type="button" data-action="delete">${escapeHtml(t("delete"))}</button><button class="button" type="button" data-action="edit">${escapeHtml(t("edit"))}</button><button class="button primary" type="button" data-action="cancel">${escapeHtml(t("close"))}</button></div>`;
+      $("#skillDialog").showModal();
+    }
+
+    function updateResource(resource, field, value) {
+      const max = field === "max" ? clampNumber(value, 1, 9999, data[resource].max) : data[resource].max;
+      data[resource] = { max, current: clampNumber(field === "current" ? value : data[resource].current, 0, max, 0) };
+      renderText();
+      persist();
+    }
+
+    document.addEventListener("input", (event) => {
+      const target = event.target;
+      if (target.id === "characterName") data.character = target.value.slice(0, 40);
+      else if (target.id === "characterLevel") data.level = clampNumber(target.value, 1, 20, 1);
+      else if (target.id === "hpCurrent") return updateResource("hp", "current", target.value);
+      else if (target.id === "hpMax") return updateResource("hp", "max", target.value);
+      else if (target.id === "manaCurrent") return updateResource("mana", "current", target.value);
+      else if (target.id === "manaMax") return updateResource("mana", "max", target.value);
+      else return;
+      persist();
+    });
+
+    document.addEventListener("click", (event) => {
+      const target = event.target.closest("button");
+      if (!target) return;
+      if (target.id === "languageButton") {
+        language = language === "en" ? "th" : "en";
+        try { localStorage.setItem(LANGUAGE_KEY, language); }
+        catch (error) { console.error("Homebrew Skill Bar: unable to save language preference.", error); }
+        renderText();
+      } else if (target.matches(".tab")) {
+        currentType = target.dataset.type;
+        renderText();
+      } else if (target.id === "addSkill") {
+        openSkillDialog();
+      } else if (target.dataset.skillId) {
+        const skill = data.skills.find((item) => item.id === target.dataset.skillId);
+        if (skill) openSkillDetails(skill);
+      } else if (target.dataset.resource) {
+        const resource = target.dataset.resource;
+        data[resource].current = clampNumber(data[resource].current + Number(target.dataset.delta), 0, data[resource].max, 0);
+        renderText();
+        persist();
+      } else if (target.dataset.die) {
+        const sides = Number(target.dataset.die);
+        const result = Math.floor(Math.random() * sides) + 1;
+        $("#rollResult").textContent = `${t("rolled")} D${sides}: ${result}`;
+      } else if (target.dataset.action === "cancel") {
+        $("#skillDialog").close();
+      } else if (target.dataset.action === "edit") {
+        const skill = data.skills.find((item) => item.id === modalSkillId);
+        if (skill) openSkillDialog(skill);
+      } else if (target.dataset.action === "delete") {
+        if (window.confirm(t("deleteConfirm"))) {
+          data.skills = data.skills.filter((item) => item.id !== modalSkillId);
+          $("#skillDialog").close();
+          renderSkills();
+          persist(true);
+        }
+      }
+    });
+
+    $("#skillDialog").addEventListener("submit", (event) => {
+      if (event.target.id !== "skillForm") return;
+      event.preventDefault();
+      const values = new FormData(event.target);
+      const skill = {
+        id: modalSkillId ?? (crypto.randomUUID?.() ?? `skill-${Date.now()}-${Math.random().toString(16).slice(2)}`),
+        name: String(values.get("name")).trim(),
+        type: String(values.get("type")),
+        description: String(values.get("description")).trim(),
+        cost: String(values.get("cost")).trim(),
+        range: String(values.get("range")).trim(),
+        cooldown: String(values.get("cooldown")).trim()
+      };
+      if (!skill.name || !allowedTypes.includes(skill.type)) return;
+      const index = data.skills.findIndex((item) => item.id === skill.id);
+      if (index >= 0) data.skills[index] = skill;
+      else data.skills.push(skill);
+      currentType = skill.type;
+      $("#skillDialog").close();
+      renderText();
+      persist(true);
+    });
+
+    $("#diceRow").innerHTML = [4, 6, 8, 10, 12, 20].map((sides) =>
+      `<button type="button" class="dice-button" data-die="${sides}" aria-label="Roll D${sides}">D${sides}</button>`
+    ).join("");
+
+    try {
+      const storedLanguage = localStorage.getItem(LANGUAGE_KEY);
+      if (storedLanguage === "en" || storedLanguage === "th") language = storedLanguage;
+    } catch (error) {
+      console.error("Homebrew Skill Bar: unable to read language preference.", error);
+    }
+    loadData();
+    renderText();
+    OBR.onReady(() => {
+      document.documentElement.dataset.owlbearReady = "true";
+    });
+  </script>
+</body>
+</html>

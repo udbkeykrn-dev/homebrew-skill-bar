@@ -1,0 +1,16 @@
+{
+  "name": "Homebrew Skill Bar",
+  "version": "1.0.0",
+  "manifest_version": 2,
+  "author": "udbkeykrn-dev",
+  "homepage_url": "https://github.com/udbkeykrn-dev/homebrew-skill-bar",
+  "icon": "icon.svg",
+  "description": "A bilingual D&D character skill bar with resources and dice.",
+  "action": {
+    "title": "Skill Bar",
+    "icon": "icon.svg",
+    "popover": "index.html",
+    "height": 760,
+    "width": 430
+  }
+}
