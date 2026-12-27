@@ -49,7 +49,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <dialog id="skillDialog" aria-labelledby="dialogTitle"><div class="dialog-inner" id="dialogContent"></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module">
-import OBR,{buildLabel} from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.0.0/+esm";
+import OBR,{buildLabel,buildShape} from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.0.0/+esm";
 
 const STORE="homebrew-skill-bar.character.v2";
 const CASTER_STORE="homebrew-skill-bar.caster.v1";
@@ -131,29 +131,96 @@ async function selectedCharacter(){
   const items=await OBR.scene.items.getItems(ids);
   return items.find(item=>item.layer==="CHARACTER")||null;
 }
+function makeBar(token,color,x,y,width,height){
+  return buildShape()
+    .shapeType("RECTANGLE")
+    .width(width)
+    .height(height)
+    .fillColor(color)
+    .strokeWidth(0)
+    .position({x,y})
+    .attachedTo(token.id)
+    .disableHit(true)
+    .disableAttachmentBehavior(["ROTATION"])
+    .layer("TEXT")
+    .build();
+}
+
+async function writeResourceBars(token,stats){
+  const oldIds=token.metadata?.[META]?.barIds||[];
+  if(oldIds.length) await OBR.scene.items.deleteItems(oldIds);
+
+  const width=64,height=5,gap=3;
+  const x=token.position.x;
+  const y=token.position.y+62;
+
+  const hp=Math.max(0,Math.min(1,stats.hp.current/stats.hp.max));
+  const mana=Math.max(0,Math.min(1,stats.mana.current/stats.mana.max));
+
+  const hpWidth=Math.max(0.5,width*hp);
+  const manaWidth=Math.max(0.5,width*mana);
+
+  const bars=[
+    makeBar(token,"#351719",x,y,width,height),
+    makeBar(token,"#e0444e",x-width/2+hpWidth/2,y,hpWidth,height),
+    makeBar(token,"#14283d",x,y+height+gap,width,height),
+    makeBar(token,"#3999f5",x-width/2+manaWidth/2,y+height+gap,manaWidth,height)
+  ];
+
+  await OBR.scene.items.addItems(bars);
+  return bars.map(bar=>bar.id);
+}
+
 async function writeLabel(token,stats){
   const labelId=token.metadata?.[META]?.labelId;
+
   if(labelId){
     const existing=await OBR.scene.items.getItems([labelId]);
     if(existing.length){
-      await OBR.scene.items.updateItems([labelId],items=>{items[0].text.plainText=`♥ ${stats.hp.current}/${stats.hp.max}   ✦ ${stats.mana.current}/${stats.mana.max}`});
+      await OBR.scene.items.updateItems([labelId],items=>{
+        items[0].text.plainText=
+          `♥ ${stats.hp.current}/${stats.hp.max}   ✦ ${stats.mana.current}/${stats.mana.max}`;
+      });
       return labelId;
     }
   }
+
   const label=buildLabel()
     .plainText(`♥ ${stats.hp.current}/${stats.hp.max}   ✦ ${stats.mana.current}/${stats.mana.max}`)
-    .fontSize(12).fontWeight(700).fillColor("#fff1dc").strokeColor("#211820").strokeWidth(3)
-    .textAlign("CENTER").position({x:token.position.x,y:token.position.y+50})
-    .attachedTo(token.id).disableHit(true).layer("TEXT").build();
+    .fontSize(11)
+    .fontWeight(700)
+    .fillColor("#fff1dc")
+    .strokeColor("#211820")
+    .strokeWidth(3)
+    .textAlign("CENTER")
+    .position({x:token.position.x,y:token.position.y+48})
+    .attachedTo(token.id)
+    .disableHit(true)
+    .layer("TEXT")
+    .build();
+
   await OBR.scene.items.addItems([label]);
   return label.id;
 }
+
 async function saveTokenStats(tokenId,stats){
   const token=(await OBR.scene.items.getItems([tokenId]))[0];
-  if(!token)throw new Error("Token not found");
+  if(!token) throw new Error("Token not found");
+
   const labelId=await writeLabel(token,stats);
+  const barIds=await writeResourceBars(token,stats);
+
   await OBR.scene.items.updateItems([tokenId],items=>{
-    items[0].metadata={...items[0].metadata,[META]:{hp:{...stats.hp},mana:{...stats.mana},labelId}};
+    items[0].metadata={
+      ...items[0].metadata,
+      [META]:{
+        ...items[0].metadata?.[META],
+        hp:{...stats.hp},
+        mana:{...stats.mana},
+        labelId,
+        barIds
+      }
+    };
   });
 }
 async function bindCaster(){
