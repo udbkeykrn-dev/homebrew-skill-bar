@@ -66,7 +66,15 @@ const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&
 
 function toast(message){const element=$("#toast");element.textContent=message;element.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>element.hidden=true,2400)}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(data));$("#saveNote").textContent="บันทึกข้อมูลในอุปกรณ์นี้แล้ว"}catch(error){console.error("Unable to save character data",error);$("#saveNote").textContent="บันทึกข้อมูลไม่สำเร็จ";toast("บันทึกข้อมูลไม่สำเร็จ")}}
-function readRes(value,fallback){if(!value||typeof value!=="object")return fallback;const max=clamp(value.max,1,99999,fallback.max);return{max,current:clamp(value.current,0,max,fallback.current)}}
+function readRes(value,fallback){
+  if(!value||typeof value!=="object")return fallback;
+  const minMax=fallback.max===0?0:1;
+  const max=clamp(value.max,minMax,99999,fallback.max);
+  return {
+    max,
+    current:clamp(value.current,0,max,fallback.current)
+  };
+}
 function load(){
   data=defaults();
   try{
@@ -147,28 +155,50 @@ function makeBar(token,color,x,y,width,height){
 }
 
 async function writeResourceBars(token,stats){
-  const oldIds=token.metadata?.[META]?.barIds||[];
-  if(oldIds.length) await OBR.scene.items.deleteItems(oldIds);
+  const oldIds=Array.isArray(token.metadata?.[META]?.barIds)
+    ?token.metadata[META].barIds.filter(id=>typeof id==="string")
+    :[];
 
   const width=64,height=5,gap=3;
   const x=token.position.x;
   const y=token.position.y+62;
 
-  const hp=Math.max(0,Math.min(1,stats.hp.current/stats.hp.max));
-  const mana=Math.max(0,Math.min(1,stats.mana.current/stats.mana.max));
+  const hpMax=Math.max(0,Number(stats.hp?.max)||0);
+  const manaMax=Math.max(0,Number(stats.mana?.max)||0);
 
-  const hpWidth=Math.max(0.5,width*hp);
-  const manaWidth=Math.max(0.5,width*mana);
+  const hpCurrent=Math.max(0,Math.min(hpMax,Number(stats.hp?.current)||0));
+  const manaCurrent=Math.max(0,Math.min(manaMax,Number(stats.mana?.current)||0));
 
   const bars=[
     makeBar(token,"#351719",x,y,width,height),
-    makeBar(token,"#e0444e",x-width/2+hpWidth/2,y,hpWidth,height),
-    makeBar(token,"#14283d",x,y+height+gap,width,height),
-    makeBar(token,"#3999f5",x-width/2+manaWidth/2,y+height+gap,manaWidth,height)
+    makeBar(token,"#14283d",x,y+height+gap,width,height)
   ];
 
+  const hp=hpMax>0?hpCurrent/hpMax:0;
+  const mana=manaMax>0?manaCurrent/manaMax:0;
+
+  if(hp>0){
+    const w=width*hp;
+    bars.push(makeBar(token,"#e0444e",x-width/2+w/2,y,w,height));
+  }
+
+  if(mana>0){
+    const w=width*mana;
+    bars.push(makeBar(token,"#3999f5",x-width/2+w/2,y+height+gap,w,height));
+  }
+
   await OBR.scene.items.addItems(bars);
-  return bars.map(bar=>bar.id);
+  const newIds=bars.map(bar=>bar.id);
+
+  if(oldIds.length){
+    try{
+      await OBR.scene.items.deleteItems(oldIds);
+    }catch(error){
+      console.warn("Could not remove previous bars",error);
+    }
+  }
+
+  return newIds;
 }
 
 async function writeLabel(token,stats){
